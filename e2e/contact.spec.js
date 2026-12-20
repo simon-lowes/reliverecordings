@@ -24,17 +24,20 @@ test.describe('Contact Form - Desktop', () => {
     await expect(dialog).toHaveAttribute('aria-hidden', 'false');
   });
 
-  test('should set focus inside the form after opening', async ({ page }) => {
+  test('should set focus on the visible name input after opening', async ({ page }) => {
     const contactLink = page.locator('#contact-link');
     await contactLink.click();
 
-    // main.js calls form.querySelector('input')?.focus() after 100ms delay.
-    // Note: the first input found is the honeypot field (sr-only), not
-    // the visible name field. Verify focus moves into the form area.
     await page.waitForTimeout(200);
 
-    const activeTag = await page.evaluate(() => document.activeElement?.tagName);
-    expect(activeTag).toBe('INPUT');
+    const activeElement = await page.evaluate(() => ({
+      tagName: document.activeElement?.tagName,
+      id: document.activeElement?.id,
+      name: document.activeElement?.getAttribute('name'),
+    }));
+    expect(activeElement.tagName).toBe('INPUT');
+    expect(activeElement.id).toBe('contact-name');
+    expect(activeElement.name).not.toBe('bot-field');
   });
 
   test('should fill in all form fields', async ({ page }) => {

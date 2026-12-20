@@ -15,7 +15,9 @@
     "test:visual:update": "playwright test e2e/visual.spec.js --update-snapshots",
     "test:a11y": "playwright test e2e/a11y.spec.js --project=chromium",
     "test:all": "npm run test && npm run test:e2e",
-    "validate": "npm run validate:html && npm run validate:css && npm run validate:js",
+    "build:js": "terser js/main.js --compress --mangle --ecma 2022 --output js/main.min.js",
+    "verify:bundle": "node -e \"const fs=require('fs'),{minify}=require('terser');(async()=>{const src=fs.readFileSync('js/main.js','utf8');const cur=fs.readFileSync('js/main.min.js','utf8').trim();const res=await minify(src,{ecma:2022,compress:true,mangle:true});if(res.code!==cur){console.error('js/main.min.js is out of sync with js/main.js. Run: npm run build:js');process.exit(1);}})();\"",
+    "validate": "npm run validate:html && npm run validate:css && npm run validate:js && npm run verify:bundle",
     "validate:html": "html-validate index.html",
     "validate:css": "stylelint \"css/**/*.css\"",
     "validate:js": "eslint \"js/**/*.js\"",
@@ -35,7 +37,8 @@
     "jest-environment-jsdom": "^30.2.0",
     "serve": "^14.2.5",
     "stylelint": "^16.12.0",
-    "stylelint-config-standard": "^36.0.1"
+    "stylelint-config-standard": "^36.0.1",
+    "terser": "^5.51.4"
   },
   "keywords": [
     "music",
