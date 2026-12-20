@@ -20,10 +20,13 @@ const MAIN_JS_PATH = path.join(ROOT_DIR, 'js', 'main.js');
 const MAIN_MIN_JS_PATH = path.join(ROOT_DIR, 'js', 'main.min.js');
 const NETLIFY_TOML = fs.readFileSync(path.join(ROOT_DIR, 'netlify.toml'), 'utf8');
 
-const BODY_MARKUP = INDEX_HTML.match(/<body[^>]*>([\s\S]*?)<\/body>/i)[1].replace(
-  /<script\b[^>]*>[\s\S]*?<\/script>/gi,
-  ''
-);
+function extractBodyMarkup(html) {
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  doc.body.querySelectorAll('script').forEach((scriptEl) => scriptEl.remove());
+  return doc.body.innerHTML;
+}
+
+const BODY_MARKUP = extractBodyMarkup(INDEX_HTML);
 
 function createListenerTracker(target) {
   const listeners = [];
