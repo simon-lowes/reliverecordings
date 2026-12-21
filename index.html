@@ -260,9 +260,10 @@
     </dialog>
 
     <!-- Contact Form Modal - using div instead of dialog for iOS compatibility -->
-    <div id="contact-dialog" class="contact-dialog" role="dialog" aria-modal="true" aria-labelledby="contact-title">
+    <div id="contact-dialog" class="contact-dialog" role="dialog" aria-modal="true" aria-labelledby="contact-title" aria-hidden="true" inert>
       <div class="contact-dialog__backdrop"></div>
       <div class="contact-dialog__content" data-state="form">
+        <div id="contact-status" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
         <!-- Form State -->
         <div class="contact-dialog__form-view">
           <header class="contact-dialog__header" aria-label="Contact form header">
@@ -288,8 +289,8 @@
             netlify-honeypot="bot-field"
           >
             <!-- Honeypot field for spam protection -->
-            <p class="sr-only">
-              <label>Don't fill this out if you're human: <input type="text" name="bot-field" /></label>
+            <p class="sr-only" aria-hidden="true">
+              <label>Don't fill this out if you're human: <input type="text" name="bot-field" tabindex="-1" aria-hidden="true" autocomplete="off" /></label>
             </p>
             <input type="hidden" name="form-name" value="contact" />
 
@@ -345,7 +346,7 @@
         </div>
 
         <!-- Error State -->
-        <div class="contact-dialog__error-view" aria-live="assertive">
+        <div class="contact-dialog__error-view" aria-live="assertive" inert>
           <div class="contact-error">
             <div class="contact-error__icon" aria-hidden="true">
               <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -364,7 +365,7 @@
         </div>
 
         <!-- Success State -->
-        <div class="contact-dialog__success-view" aria-live="polite">
+        <div class="contact-dialog__success-view" aria-live="polite" inert>
           <div class="contact-success">
             <div class="contact-success__icon" aria-hidden="true">
               <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">

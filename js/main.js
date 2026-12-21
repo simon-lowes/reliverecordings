@@ -57,9 +57,14 @@
     }
   });
 
-  // Close menu on Escape key
+  // Close menu on Escape key (only when no higher-priority modal is open)
   document.addEventListener('keydown', (evt) => {
-    if (evt.key === 'Escape' && nav.classList.contains('nav-open')) {
+    if (evt.defaultPrevented || evt.key !== 'Escape') return;
+    if (document.getElementById('contact-dialog')?.classList.contains('is-open')) {
+      return;
+    }
+    if (nav.classList.contains('nav-open')) {
+      evt.preventDefault();
       nav.classList.remove('nav-open');
       navToggle.setAttribute('aria-expanded', 'false');
       navToggle.focus();
@@ -110,8 +115,17 @@
   dialog.addEventListener('close', persistDismissal);
 
   // Handle Escape key (non-modal dialogs don't auto-close on Escape)
+  // Defer to higher-priority overlays (contact modal, mobile navigation)
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && dialog.open) {
+    if (e.defaultPrevented || e.key !== 'Escape') return;
+    if (
+      document.getElementById('contact-dialog')?.classList.contains('is-open') ||
+      document.getElementById('main-navigation')?.classList.contains('nav-open')
+    ) {
+      return;
+    }
+    if (dialog.open) {
+      e.preventDefault();
       dialog.close();
     }
   });
@@ -350,34 +364,129 @@
   const backdrop = modal?.querySelector('.contact-dialog__backdrop');
   const form = document.getElementById('contact-form');
   const content = modal?.querySelector('.contact-dialog__content');
+  const formView = modal?.querySelector('.contact-dialog__form-view');
+  const successView = modal?.querySelector('.contact-dialog__success-view');
+  const errorView = modal?.querySelector('.contact-dialog__error-view');
+  const statusRegion = document.getElementById('contact-status');
+  const bgContainer = document.querySelector('.background-container');
+  const cookieToast = document.querySelector('.cookie-toast');
   const closeBtn = modal?.querySelector('.contact-dialog__close');
   const successCloseBtn = modal?.querySelector('.contact-success__close');
   const errorRetryBtn = modal?.querySelector('.contact-error__retry');
   const submitBtn = form?.querySelector('.contact-form__submit');
 
-  if (!contactLink || !modal || !form) return;
+  if (!contactLink || !modal || !form || !content || !submitBtn) return;
+
+  let focusTimeout = null;
+  let previousActiveElement = null;
+
+  const cancelFocusTimeout = () => {
+    if (focusTimeout) {
+      clearTimeout(focusTimeout);
+      focusTimeout = null;
+    }
+  };
+
+  const setInert = (el, isInert) => {
+    if (!el) return;
+    el.inert = isInert;
+    el.toggleAttribute('inert', isInert);
+  };
+
+  const setModalState = (state) => {
+    content.dataset.state = state;
+    setInert(formView, state !== 'form');
+    setInert(successView, state !== 'success');
+    setInert(errorView, state !== 'error');
+  };
+
+  const announceStatus = (message, politeness = 'polite') => {
+    if (!statusRegion) return;
+    statusRegion.setAttribute('aria-live', politeness);
+    statusRegion.textContent = '';
+    if (message) {
+      statusRegion.textContent = message;
+    }
+  };
+
+  const getFirstVisibleInput = () =>
+    document.getElementById('contact-name') ||
+    form.querySelector('input:not([type="hidden"]):not([name="bot-field"]), textarea');
+
+  const getFocusableElements = () => {
+    const activeView =
+      content.dataset.state === 'success'
+        ? successView
+        : content.dataset.state === 'error'
+          ? errorView
+          : formView;
+    const scope = activeView || content;
+    const selector = [
+      'a[href]',
+      'button:not([disabled])',
+      'input:not([type="hidden"]):not([disabled]):not([name="bot-field"])',
+      'textarea:not([disabled])',
+      'select:not([disabled])',
+      '[tabindex]:not([tabindex="-1"])',
+    ].join(', ');
+
+    return Array.from(scope.querySelectorAll(selector)).filter(
+      (el) =>
+        el.getAttribute('tabindex') !== '-1' &&
+        el.getAttribute('aria-hidden') !== 'true' &&
+        !el.closest('[inert], [aria-hidden="true"]')
+    );
+  };
+
+  // Ensure initial closed/inert state is synchronized
+  if (!modal.classList.contains('is-open')) {
+    modal.setAttribute('aria-hidden', 'true');
+    setInert(modal, true);
+  }
+  setModalState(content.dataset.state || 'form');
 
   // Open modal
   const openModal = () => {
+    previousActiveElement = document.activeElement;
+    setModalState('form');
+    announceStatus('');
+    setInert(modal, false);
     modal.classList.add('is-open');
     modal.setAttribute('aria-hidden', 'false');
+    setInert(bgContainer, true);
+    setInert(cookieToast, true);
     document.body.style.overflow = 'hidden'; // Prevent background scroll
-    // Focus first input after a brief delay
-    setTimeout(() => {
-      form.querySelector('input')?.focus();
+    cancelFocusTimeout();
+    // Focus first visible user input (skipping hidden/honeypot fields) after a brief delay
+    focusTimeout = setTimeout(() => {
+      if (modal.classList.contains('is-open')) {
+        getFirstVisibleInput()?.focus();
+      }
+      focusTimeout = null;
     }, 100);
   };
 
   // Close modal
   const closeModal = () => {
+    cancelFocusTimeout();
     modal.classList.remove('is-open');
     modal.setAttribute('aria-hidden', 'true');
+    setInert(modal, true);
+    setInert(bgContainer, false);
+    setInert(cookieToast, false);
     document.body.style.overflow = '';
     // Reset form state
-    content.dataset.state = 'form';
+    setModalState('form');
+    announceStatus('');
     form.reset();
     submitBtn.disabled = false;
     submitBtn.dataset.loading = 'false';
+
+    const toRestore = previousActiveElement;
+    previousActiveElement = null;
+    if (toRestore && typeof toRestore.focus === 'function' && document.contains(toRestore)) {
+      toRestore.focus();
+    }
   };
 
   // Open modal when contact link is clicked
@@ -392,16 +501,43 @@
 
   // Retry handler — return to form state so user can resubmit
   errorRetryBtn?.addEventListener('click', () => {
-    content.dataset.state = 'form';
+    setModalState('form');
+    announceStatus('');
+    getFirstVisibleInput()?.focus();
   });
 
   // Close on backdrop click
   backdrop?.addEventListener('click', closeModal);
 
-  // Close on Escape key
+  // Keyboard handling while modal is open: Escape to close, Tab/Shift+Tab focus trap
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && modal.classList.contains('is-open')) {
+    if (!modal.classList.contains('is-open')) return;
+
+    if (e.key === 'Escape') {
+      e.preventDefault();
       closeModal();
+      return;
+    }
+
+    if (e.key === 'Tab') {
+      const focusables = getFocusableElements();
+      if (focusables.length === 0) {
+        e.preventDefault();
+        return;
+      }
+
+      const first = focusables.at(0);
+      const last = focusables.at(-1);
+
+      if (e.shiftKey) {
+        if (document.activeElement === first || !modal.contains(document.activeElement)) {
+          e.preventDefault();
+          last?.focus();
+        }
+      } else if (document.activeElement === last || !modal.contains(document.activeElement)) {
+        e.preventDefault();
+        first?.focus();
+      }
     }
   });
 
@@ -427,12 +563,19 @@
       }
 
       // Success - transition to success state
-      content.dataset.state = 'success';
+      setModalState('success');
+      announceStatus("Message sent! Thanks for reaching out. We'll get back to you soon.", 'polite');
+      successCloseBtn?.focus();
     } catch (error) {
       // On error, show inline error state
       submitBtn.disabled = false;
       submitBtn.dataset.loading = 'false';
-      content.dataset.state = 'error';
+      setModalState('error');
+      announceStatus(
+        "Something went wrong. Sorry, we couldn't send your message. Please try again.",
+        'assertive'
+      );
+      errorRetryBtn?.focus();
       console.error('Form submission error:', error);
     }
   });
