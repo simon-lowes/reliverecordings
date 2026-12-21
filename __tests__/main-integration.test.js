@@ -97,6 +97,20 @@ describe('Bundle Parity & Cache Configuration (H-2, H-3)', () => {
     expect(NETLIFY_TOML).toMatch(/for\s*=\s*"\/js\/\*"[\s\S]*?must-revalidate/);
     expect(NETLIFY_TOML).toMatch(/for\s*=\s*"\/css\/\*"[\s\S]*?must-revalidate/);
   });
+
+  test('netlify.toml restricts parent CSP script-src to self without third-party bypass hosts (M-2)', () => {
+    const cspMatch = NETLIFY_TOML.match(/Content-Security-Policy\s*=\s*"([^"]+)"/);
+    expect(cspMatch).not.toBeNull();
+    const csp = cspMatch[1];
+
+    expect(csp).toContain("script-src 'self';");
+    expect(csp).toContain("connect-src 'self';");
+    expect(csp).toContain("img-src 'self';");
+    expect(csp).toContain("media-src 'none';");
+    expect(csp).toContain('frame-src https://www.youtube-nocookie.com https://open.spotify.com;');
+    expect(csp).not.toContain('https://www.google.com');
+    expect(csp).not.toContain('gstatic.com');
+  });
 });
 
 describe.each([
