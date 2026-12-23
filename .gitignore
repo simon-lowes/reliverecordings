@@ -16,6 +16,7 @@ test-results/
 
 # Editor directories
 .idea/
+.vscode/
 *.swp
 *.swo
 
